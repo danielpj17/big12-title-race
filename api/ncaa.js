@@ -1,5 +1,5 @@
 // Aggregates ESPN data for the national page (ncaa.html): top 15, ranked 16-25, projected bracket, rooting guide.
-// GET /api/ncaa -> { updated, season, source, poll, polls, teams, games }
+// GET /api/ncaa -> { updated, season, source, poll, polls, teams, games, heisman }
 const BASE = "https://site.api.espn.com/apis/site/v2/sports/football/college-football";
 const TOP = 15;                       // teams with full schedules (per poll; the union of both polls is fetched)
 const RECENT_MS = 3 * 24 * 3600 * 1000; // keep finals from the last 3 days
@@ -71,6 +71,107 @@ function readPolls(rk, season) {
   return polls;
 }
 
+// ---------- Heisman watch ----------
+// DraftKings' Heisman Trophy futures as ESPN posts them, each player's ESPN profile and season stats. Only priced
+// players are listed: the top HEIS_TOP (plus anyone tied with the last of them), or fewer when the book prices fewer.
+// Once the market is gone (after the ceremony) the season's winner comes from ESPN's awards feed instead.
+const CORE = "https://sports.core.api.espn.com/v2/sports/football/leagues/college-football";
+const WEB = "https://site.web.api.espn.com/apis/common/v3/sports/football/college-football";
+const HEIS_TOP = 10;
+const HEIS_TTL = 10 * 60 * 1000;      // futures move slowly; cache per warm function instance
+const HEISMAN_AWARD = 9;              // ESPN award id
+const STAT_LBL = { passingYards: "passing yards", passingTouchdowns: "passing TDs", adjQBR: "QBR", QBRating: "passer rating",
+  rushingYards: "rushing yards", rushingTouchdowns: "rushing TDs", receivingYards: "receiving yards",
+  receivingTouchdowns: "receiving TDs", receptions: "receptions", sacks: "sacks", totalTackles: "tackles" };
+let heisCache = null;                 // { season, at, data }
+
+const refId = (o, kind) => { const m = o && o.$ref && o.$ref.match(new RegExp(kind + "/(-?\\d+)")); return m ? m[1] : null; };
+// American odds -> the book's implied chance: +1600 -> 100 / 1700, -2200 -> 2200 / 2300
+function implied(v) {
+  const n = /^ev/i.test(String(v)) ? 100 : num(v);
+  if (n == null || (n > -100 && n < 100)) return null;
+  return n > 0 ? 100 / (n + 100) : -n / (-n + 100);
+}
+
+// "2,928 pass yds, 29 TD, 8 INT · 673 rush yds, 11 TD" from the athlete overview's current-season split
+function statLine(ov, season) {
+  const s = ov && ov.statistics;
+  if (!s || !Array.isArray(s.names)) return null;
+  const sp = (s.splits || []).find((x) => String(x.displayName) === String(season));
+  if (!sp || !Array.isArray(sp.stats)) return null;
+  const v = {};
+  s.names.forEach((n, i) => { v[n] = sp.stats[i]; });
+  const n = (k) => num(String(v[k] == null ? "" : v[k]).replace(/,/g, "")) || 0;
+  const rush = () => `${v.rushingYards} rush yds, ${v.rushingTouchdowns} TD`;
+  const rec = () => `${v.receptions} rec, ${v.receivingYards} yds, ${v.receivingTouchdowns} TD`;
+  const parts = [];
+  if (v.passingYards != null) {
+    parts.push(`${v.passingYards} pass yds, ${v.passingTouchdowns} TD, ${v.interceptions} INT`);
+    if (n("rushingYards") >= 250 || n("rushingTouchdowns") >= 5) parts.push(rush());
+  } else if (s.names[0] === "rushingAttempts") {
+    parts.push(rush());
+    if (n("receivingYards") >= 150) parts.push(rec());
+  } else if (s.names[0] === "receptions") {
+    parts.push(rec());
+    if (n("rushingYards") >= 150) parts.push(rush());
+  } else if (v.totalTackles != null) {
+    parts.push(`${v.totalTackles} tackles, ${v.sacks} sacks, ${v.interceptions} INT`);
+  }
+  return parts.join(" · ") || null;
+}
+
+// up to two national top-10 ranks from the athlete's stat summary: [{ text: "1st", label: "receiving yards" }]
+function notable(sum) {
+  return ((sum && sum.statistics) || [])
+    .filter((x) => STAT_LBL[x.name] && x.rank > 0 && x.rank <= 10)
+    .sort((a, b) => a.rank - b.rank).slice(0, 2)
+    .map((x) => ({ text: String(x.rankDisplayValue || x.rank).replace(/^Tied-/, "T-"), label: STAT_LBL[x.name] }));
+}
+
+async function player(id, season) {
+  const [a, ov] = await Promise.all([getJSON(`${WEB}/athletes/${id}`), getJSON(`${WEB}/athletes/${id}/overview`).catch(() => null)]);
+  const x = a.athlete || {}, t = x.team || {};
+  return {
+    id: String(id), name: x.displayName || x.fullName, pos: x.position && x.position.abbreviation, cls: x.displayExperience,
+    teamId: t.id ? String(t.id) : null, team: t.location || t.shortDisplayName || t.displayName, abbr: t.abbreviation,
+    color: t.color ? "#" + t.color : null, alt: t.alternateColor ? "#" + t.alternateColor : null,
+    line: statLine(ov, season), ranks: notable(x.statsSummary),
+  };
+}
+
+// { book, priced, overround, players: [{ ...player, odds, implied, chance }] } or { winner }
+async function heisman(season) {
+  if (heisCache && heisCache.season === season && Date.now() - heisCache.at < HEIS_TTL) return heisCache.data;
+  try {
+    let data = null;
+    const list = await getJSON(`${CORE}/seasons/${season}/futures?limit=50`);
+    const mkt = (list.items || []).find((i) => /heisman/i.test(i.name || ""));
+    const fut = mkt && (mkt.futures || []).filter((f) => f.books && f.books.length)
+      .sort((a, b) => ((a.provider && a.provider.priority) || 99) - ((b.provider && b.provider.priority) || 99))[0];
+    if (fut) {
+      const priced = fut.books.map((b) => ({ id: refId(b.athlete, "athletes"), odds: String(b.value), implied: implied(b.value) }))
+        .filter((b) => b.id && b.implied != null).sort((a, b) => b.implied - a.implied);
+      const total = priced.reduce((s, b) => s + b.implied, 0);
+      const cut = priced.length > HEIS_TOP ? priced[HEIS_TOP - 1].implied - 1e-12 : 0;   // a tie at 10th keeps everyone tied
+      const rows = priced.filter((b) => b.implied >= cut).map((b) => ({ ...b, chance: b.implied / total }));
+      const info = await Promise.all(rows.map((r) => player(r.id, season).catch(() => null)));
+      if (priced.length) data = {
+        book: (fut.provider && fut.provider.name) || "Sportsbook", priced: priced.length, overround: total,
+        players: rows.map((r, i) => info[i] && { ...info[i], ...r }).filter(Boolean),
+      };
+    }
+    if (!data) {
+      const aw = await getJSON(`${CORE}/seasons/${season}/awards/${HEISMAN_AWARD}`).catch(() => null);
+      const id = aw && (aw.winners || []).map((w) => refId(w.athlete, "athletes")).find(Boolean);
+      if (id) data = { winner: await player(id, season) };
+    }
+    heisCache = { season, at: Date.now(), data };
+    return data;
+  } catch (_) {
+    return heisCache && heisCache.season === season ? heisCache.data : null;   // keep the last good list; retry next request
+  }
+}
+
 module.exports = async (req, res) => {
   try {
     const now = new Date();
@@ -85,6 +186,7 @@ module.exports = async (req, res) => {
     ]);
     const polls = readPolls(rk, season);
     if (!Object.keys(polls).length) throw new Error("No poll available yet");
+    const heisP = heisman(season).catch(() => null);
 
     // ---------- team info, merged from every feed that carries it ----------
     const info = {};
@@ -292,6 +394,7 @@ module.exports = async (req, res) => {
       return base;
     }));
     await confFetch;
+    const heis = await heisP;
 
     // ---------- output ----------
     const teams = {};
@@ -325,8 +428,8 @@ module.exports = async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     const body = {
       updated: new Date().toISOString(), season,
-      source: "ESPN (rankings, FPI matchup predictor and playoff odds, live win probability, scores)",
-      poll: polls.cfp ? "cfp" : "ap", polls, teams, games,
+      source: "ESPN (rankings, FPI matchup predictor and playoff odds, live win probability, scores, DraftKings Heisman odds)",
+      poll: polls.cfp ? "cfp" : "ap", polls, teams, games, heisman: heis,
     };
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.status(200).send(JSON.stringify(body, (k, v) => (v === null ? undefined : v)));

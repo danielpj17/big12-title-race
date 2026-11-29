@@ -289,6 +289,31 @@ a.pip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .root-row .mag small { display: block; font: 500 11px var(--body); color: var(--muted); margin-top: 2px; }
 .more-btn { justify-self: start; }
 .empty { padding: 14px; color: var(--muted); font-size: 13px; }
+
+/* Heisman watch: the top four (projected finalists) sit in a highlighted box, the rest below */
+.heis { display: grid; gap: 12px; }
+.hbox { border: 2px solid var(--accent); background: var(--accent-soft); border-radius: 12px; padding: 0 6px 6px; }
+.hbox-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 9px 8px 7px; }
+.hbox-h b { font: 700 17px var(--display); text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
+.hbox-h span { font-size: 12.5px; color: var(--muted); }
+.hlist { display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.hbox .hlist { border-color: transparent; }
+.hbox + .hlist { margin-inline: 8px; }   /* columns line up with the rows inside the box (its border + padding) */
+.hrow { display: grid; grid-template-columns: 30px 6px minmax(0, 1fr) 96px 132px; align-items: center; gap: 4px 12px; padding: 11px 14px; border-top: 1px solid var(--line); }
+.hrow:first-child { border-top: 0; }
+.hrow .hrk { font: 700 22px var(--display); line-height: 1; text-align: right; }
+.hrow .chip { height: 34px; }
+.hrow .hname { font: 700 20px var(--display); line-height: 1.05; }
+.hrow .hsub { display: block; font: 500 12px var(--body); color: var(--muted); margin-top: 3px; }
+.hrow .hline { font-size: 12.5px; margin-top: 4px; }
+.hrow .htags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.hrow .hodds { text-align: right; }
+.hrow .hodds b { display: block; font: 700 22px var(--display); line-height: 1; }
+.hrow .hodds small { display: block; font: 500 11px var(--body); color: var(--muted); margin-top: 3px; white-space: nowrap; }
+.hrow .cfp { min-width: 0; }
+.hrow .cfp .track { width: 100%; }
+.hpanel ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
+.hpanel p { margin: 0; font-size: 13px; }
 footer { font-size: 12px; color: var(--muted); max-width: 80ch; display: grid; gap: 6px; }
 footer p { margin: 0; }
 
@@ -337,6 +362,16 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .root-row { grid-template-columns: minmax(0, 1fr); }
   .root-row .mag { text-align: left; }
   .root-row .mag small { display: inline; margin-left: 6px; }
+  /* Heisman rows: rank, chip, name and odds on top; the chance bar underneath the name */
+  .hrow { grid-template-columns: 24px 5px minmax(0, 1fr) auto; gap: 8px 10px; padding: 11px 12px; }
+  .hrow .hrk { font-size: 20px; }
+  .hrow .hname { font-size: 19px; }
+  .hrow .cfp { grid-column: 3 / -1; display: flex; align-items: center; gap: 10px; }
+  .hrow .cfp .big { font-size: 20px; }
+  .hrow .cfp .track { flex: 1 1 auto; margin-top: 0; }
+  .hrow .cfp .track + small { margin-top: 0; }
+  .hbox { padding: 0 4px 4px; }
+  .hbox + .hlist { margin-inline: 6px; }
 }
 @media (max-width: 520px) {
   h1 { font-size: 32px; }
@@ -368,7 +403,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   <header class="top">
     <div>
       <h1>College Football Top 15</h1>
-      <p class="sub">The 15 highest-ranked teams in the country, their remaining games with ESPN's win chances, where their records are likely to land, their chances of making the College Football Playoff, a projected bracket, and which games to root for.</p>
+      <p class="sub">The 15 highest-ranked teams in the country, their remaining games with ESPN's win chances, where their records are likely to land, their chances of making the College Football Playoff, a projected bracket, which games to root for, and the Heisman race.</p>
     </div>
     <div class="status">
       <span id="pill" class="pill snap"><span class="dot"></span><span id="pill-text">Loading live data…</span></span>
@@ -438,6 +473,24 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     </div>
   </section>
 
+  <section id="heisman-section" hidden>
+    <div class="section-head">
+      <h2>Heisman watch</h2>
+      <p id="heis-note">The top 10 in the Heisman Trophy betting odds, with each player's chance to win.</p>
+    </div>
+    <div class="heis" id="heis"></div>
+    <div class="bside" id="heis-side">
+      <div class="bpanel hpanel"><h3>How the odds work</h3><ul id="heis-how"></ul></div>
+      <div class="bpanel hpanel"><h3>The vote and the trip to New York</h3>
+        <ul>
+          <li>Voters (media members from around the country, past Heisman winners and one combined fan vote) each list three players: 3 points for first, 2 for second, 1 for third. Most points wins.</li>
+          <li>After voting closes, the Heisman Trust invites the top finishers to the ceremony in New York as finalists. It's usually four, but it has been as few as three and as many as six when the vote is close.</li>
+          <li>The highlighted box shows the top four in the odds as the projected invitees. The odds measure the chance to win, not to finish in the top four, so a player just outside the box can still get the call.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
   <details class="rules" id="how">
     <summary>How the bracket and rooting guide work</summary>
     <div class="rules-body">
@@ -459,7 +512,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   </details>
 
   <footer>
-    <p>Source: ESPN rankings, schedules, FPI matchup predictor and playoff projections, live win probability and betting lines, updated by this site's own data feed. Finishes treat each game as independent.</p>
+    <p>Source: ESPN rankings, schedules, FPI matchup predictor and playoff projections, live win probability and betting lines, and sportsbook Heisman Trophy odds as posted on ESPN, updated by this site's own data feed. Finishes treat each game as independent.</p>
     <p id="footer-updated"></p>
     <p>Unofficial, fan-made tracker. Not affiliated with the College Football Playoff, the NCAA or ESPN.</p>
   </footer>
@@ -611,6 +664,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     renderSlate(recs, tracked);
     renderBracket();
     renderGuide();
+    renderHeisman();
     $("footer-updated").textContent = `Data from ${fmtStamp.format(new Date(data.updated))}.`;
     updatePill();
   }
@@ -1117,6 +1171,89 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       more.textContent = guideAll ? "Show fewer games" : `Show every game (${rows.length})`;
       more.setAttribute("aria-expanded", String(guideAll));
     }
+  }
+
+  // ---------- Heisman watch ----------
+  const minusSign = (s) => String(s).replace(/^-/, "−");   // "-2200" -> "−2200"
+  const oddsNum = (s) => Math.abs(parseFloat(s));
+  const poss = (s) => s + (/s$/i.test(s) ? "'" : "'s");   // "DraftKings'", "Smith's"
+  // one player: rank, team chip, name / position · team · class / stat line / national ranks, odds, chance to win
+  function heisRow(pl, recs) {
+    const row = el("div", "hrow");
+    const rk = el("span", "hrk num", pl.won ? "★" : (pl.tie ? "T" : "") + pl.rk);
+    if (pl.won) rk.setAttribute("aria-hidden", "true");
+    const chip = el("span", "chip"); chip.style.background = teamColor(pl);
+    const who = el("div");
+    const t = data.teams[pl.teamId], trk = pl.teamId ? rankOf(pl.teamId) : null, r = recs[pl.teamId];
+    const team = `${trk ? "#" + trk + " " : ""}${(t && t.short) || pl.team || pl.abbr || ""}${r && recText(r) ? ` (${recText(r)})` : ""}`;
+    who.append(el("div", "hname", pl.name), el("span", "hsub", [pl.pos, team, pl.cls].filter(Boolean).join(" · ")));
+    if (pl.line) who.append(el("div", "hline num", pl.line));
+    if (pl.ranks && pl.ranks.length) {
+      const tags = el("div", "htags");
+      for (const x of pl.ranks) tags.append(el("span", "tag", `${x.text} in ${x.label}`));
+      tags.title = "National rank this season";
+      who.append(tags);
+    }
+    row.append(rk, chip, who);
+    if (pl.won) return row;
+    const odds = el("div", "hodds");
+    const imp = el("small", "num", `${pct1(pl.implied)} implied`);
+    imp.title = "The chance the price implies, before the sportsbook's margin is taken out";
+    odds.append(el("b", "num", minusSign(pl.odds)), imp);
+    const ch = el("div", "cfp");
+    const track = el("div", "track"), fill = el("i"); fill.style.width = Math.max(0.5, pl.chance * 100) + "%"; track.append(fill);
+    ch.append(el("div", "big num", pct1(pl.chance)), track, el("small", null, "chance to win"));
+    row.append(odds, ch);
+    return row;
+  }
+
+  function renderHeisman() {
+    const sec = $("heisman-section"), box = $("heis"), side = $("heis-side"), how = $("heis-how"), H = data.heisman;
+    box.replaceChildren(); how.replaceChildren();
+    sec.hidden = !H || !(H.winner || (H.players && H.players.length));
+    if (sec.hidden) return;
+    const recs = records();
+    if (H.winner) {   // the market closes after the ceremony; ESPN's awards feed names the winner
+      $("heis-note").textContent = `The ${data.season} Heisman Trophy has been awarded.`;
+      const wb = el("div", "hbox"), head = el("div", "hbox-h"), list = el("div", "hlist");
+      head.append(el("b", null, `${data.season} Heisman Trophy winner`));
+      list.append(heisRow({ ...H.winner, won: true }, recs));
+      wb.append(head, list); box.append(wb);
+      side.hidden = true;
+      return;
+    }
+    side.hidden = false;
+    const P = H.players.map((p) => ({ ...p }));
+    for (const p of P) {   // ties share a rank ("T5")
+      p.rk = 1 + P.filter((q) => q.implied > p.implied + 1e-12).length;
+      p.tie = P.some((q) => q !== p && Math.abs(q.implied - p.implied) < 1e-12);
+    }
+    const inBox = P.filter((p) => p.rk <= 4);   // a tie at fourth puts everyone tied in the box
+    const rest = P.filter((p) => !inBox.includes(p));
+    const all = P.length === H.priced, nWord = (n) => (n < 10 ? ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][n] : String(n));
+    $("heis-note").textContent = (all
+      ? `${H.priced === 1 ? `The one player` : `All ${nWord(H.priced)} players`} with ${poss(H.book)} Heisman Trophy odds right now, via ESPN,`
+      : `The top ${P.length} in ${poss(H.book)} Heisman Trophy odds, via ESPN,`) +
+      ` and each player's chance to win with the sportsbook's margin taken out. Team ranks follow the ${pollType === "cfp" ? "CFP rankings" : "AP poll"}.`;
+
+    const fb = el("div", "hbox"), head = el("div", "hbox-h"), fl = el("div", "hlist");
+    fb.setAttribute("role", "group"); fb.setAttribute("aria-label", "Projected Heisman finalists");
+    head.append(el("b", null, "Projected finalists"),
+      el("span", null, inBox.length > 4 ? `The top four in the odds, with a tie at fourth: the ${inBox.length} players who would be invited to New York for the ceremony.`
+        : inBox.length < 4 ? `Only ${nWord(inBox.length)} ${inBox.length === 1 ? "player has" : "players have"} odds right now, and ${inBox.length === 1 ? "he'd be the first" : "they'd be the first"} invited to New York for the ceremony.`
+        : "The top four in the odds: the players who would be invited to New York for the ceremony."));
+    for (const p of inBox) fl.append(heisRow(p, recs));
+    fb.append(head, fl); box.append(fb);
+    if (rest.length) { const rl = el("div", "hlist"); for (const p of rest) rl.append(heisRow(p, recs)); box.append(rl); }
+
+    const li = (text) => how.append(el("li", null, text));
+    const plus = P.find((p) => /^\+/.test(p.odds)), neg = P.find((p) => /^-/.test(p.odds));
+    li(`The odds are ${poss(H.book)} prices to win the Heisman, as posted on ESPN. They refresh along with the rest of the page.`);
+    if (plus) { const n = oddsNum(plus.odds); li(`Plus odds, like ${poss(plus.name)} +${n}: a $100 bet wins $${n.toLocaleString()} (plus the $100 back). The implied chance is 100 ÷ (${n} + 100) = ${pct1(plus.implied)}.`); }
+    if (neg) { const n = oddsNum(neg.odds); li(`Minus odds, like ${poss(neg.name)} ${minusSign(neg.odds)}: it takes a $${n.toLocaleString()} bet to win $100. The implied chance is ${n} ÷ (${n} + 100) = ${pct1(neg.implied)}.`); }
+    if (H.overround > 1.0005) li(`Across all ${H.priced} players ${H.book} prices, the implied chances add up to ${(H.overround * 100).toFixed(1)}%, not 100%. The extra ${((H.overround - 1) * 100).toFixed(1)} points are the book's built-in margin. The chance column divides every implied chance by ${H.overround.toFixed(3)} so the field adds up to 100%.`);
+    else li("The chance column is each player's implied chance, scaled so the field adds up to 100%.");
+    li("Sportsbooks take long shots off the board as the race settles, so late in the season only a few players still have odds.");
   }
 
   $("guide-sel").addEventListener("change", (e) => { guideSel = e.target.value; store.set("ncaa-guide", guideSel); guideAll = false; renderGuide(); });
